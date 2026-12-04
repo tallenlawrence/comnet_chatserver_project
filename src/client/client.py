@@ -1,5 +1,23 @@
+import asyncio
+from pathlib import Path
+
+from aioquic.asyncio import connect
 from aioquic.quic.configuration import QuicConfiguration
 
+CERT_DIR = Path(__file__).resolve().parents[1] / "certs"
 
-client_config = QuicConfiguration(is_client=True)
-client_config.load_verify_locations("cert.pem")
+
+async def main():
+    config = QuicConfiguration(is_client=True, alpn_protocols=["comnet-chat"])
+    config.load_verify_locations(cafile=str(CERT_DIR / "cert.pem"))
+
+    async with connect("127.0.0.1", 4433, configuration=config) as connection:
+        print("Connected to 127.0.0.1:4433. Press Ctrl+C to disconnect.", flush=True)
+        await connection.wait_closed()
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        pass
