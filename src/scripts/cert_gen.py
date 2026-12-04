@@ -1,5 +1,6 @@
 import datetime
 import ipaddress
+from pathlib import Path
 from cryptography import x509
 from cryptography.x509.oid import NameOID
 from cryptography.hazmat.primitives import hashes, serialization
@@ -34,7 +35,11 @@ cert = (
 )
 
 # 4. Write key.pem and cert.pem to disk
-with open("key.pem", "wb") as f:
+
+cert_dir = Path(__file__).resolve().parents[1] / "certs"
+cert_dir.mkdir(exist_ok=True)
+    
+with open(cert_dir / "key.pem", "wb") as f:
     f.write(
         key.private_bytes(
             encoding=serialization.Encoding.PEM,
@@ -43,5 +48,5 @@ with open("key.pem", "wb") as f:
         )
     )
 
-with open("cert.pem", "wb") as f:
+with open(cert_dir / "cert.pem", "wb") as f:
     f.write(cert.public_bytes(serialization.Encoding.PEM))
