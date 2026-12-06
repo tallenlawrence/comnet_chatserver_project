@@ -16,6 +16,8 @@ class ServerGUI:
         self.lines = queue.Queue()  # reader thread -> GUI
         self.proc = None
 
+
+
         top = tk.Frame(root)
         top.pack(fill="x", padx=8, pady=8)
         self.start_btn = tk.Button(top, text="Start", command=self.start_server)
@@ -24,13 +26,21 @@ class ServerGUI:
         self.stop_btn.pack(side="left", padx=4)
         tk.Button(top, text="Clear log", command=self.clear_log).pack(side="right")
 
-        # self.chat_box
+                # bottom widgets first, so the log gets the remaining space
+        self.status = tk.Label(root, text="Stopped", anchor="w")
+        self.status.pack(fill="x", side="bottom", padx=8, pady=(0, 8))
+
+        chat_frame = tk.Frame(root)
+        chat_frame.pack(fill="x", side="bottom", padx=8, pady=(0, 8))
+        self.chat_box = tk.Entry(chat_frame)
+        self.chat_box.pack(side="left", fill="x", expand=True)
+        self.chat_box.bind("<Return>", self.send_message)
+        self.chat_box.focus()
+        self.send_btn = tk.Button(chat_frame, text="Send", command=self.send_message)
+        self.send_btn.pack(side="left", padx=(4, 0))
 
         self.log = scrolledtext.ScrolledText(root, width=70, height=20, state="disabled")
         self.log.pack(fill="both", expand=True, padx=8, pady=(0, 8))
-
-        self.status = tk.Label(root, text="Stopped", anchor="w")
-        self.status.pack(fill="x", padx=8, pady=(0, 8))
 
         root.protocol("WM_DELETE_WINDOW", self.on_close)
         self.poll()
@@ -102,6 +112,13 @@ class ServerGUI:
         self.log.config(state="normal")
         self.log.delete("1.0", "end")
         self.log.config(state="disabled")
+
+    def send_message(self, event=None):
+        message = self.chat_box.get().strip()
+        if not message:
+            return
+        self.append_log(f"<SERVER>: {message}")
+        self.chat_box.delete(0, "end")
 
 
 if __name__ == "__main__":
