@@ -4,14 +4,13 @@ from pathlib import Path
 from aioquic.asyncio import connect
 from aioquic.quic.configuration import QuicConfiguration
 
-CERT_DIR = Path(__file__).resolve().parents[1] / "certs"
-
+CA_CERT = Path(__file__).resolve().with_name("ca.pem")
 
 async def main():
     config = QuicConfiguration(is_client=True, alpn_protocols=["comnet-chat"])
-    config.load_verify_locations(cafile=str(CERT_DIR / "cert.pem"))
+    config.load_verify_locations(cafile=str(CA_CERT))
 
-    host = "172.17.7.81"
+    host = input("Server IPv4 address: ").strip()
     async with connect(host, 4433, configuration=config) as connection:
         print(f"Connected to {host}:4433. Press Ctrl+C to disconnect.", flush=True)
         await connection.wait_closed()
