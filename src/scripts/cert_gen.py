@@ -1,5 +1,7 @@
 import datetime
 import ipaddress
+import socket
+
 from pathlib import Path
 from cryptography import x509
 from cryptography.x509.oid import NameOID
@@ -14,7 +16,19 @@ subject = issuer = x509.Name([
     x509.NameAttribute(NameOID.COMMON_NAME, "localhost"),
 ])
 
-# 3. Build certificate with Subject Alternative Name (SAN)
+# 3. Get host IPv4 address
+
+import socket
+
+
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        # Does not actually send data; just determines the outbound interface
+        s.connect(("8.8.8.8", 80))
+        host = s.getsockname()[0]
+
+
+
+# 4. Build certificate with Subject Alternative Name (SAN)
 now = datetime.datetime.now(datetime.timezone.utc)
 cert = (
     x509.CertificateBuilder()
@@ -28,7 +42,7 @@ cert = (
         x509.SubjectAlternativeName([
             x509.DNSName("localhost"),
             x509.IPAddress(ipaddress.IPv4Address("127.0.0.1")),
-            x509.IPAddress(ipaddress.IPv4Address("172.17.7.81")),
+            x509.IPAddress(ipaddress.IPv4Address(host)),
         ]),
         critical=False,
     )
