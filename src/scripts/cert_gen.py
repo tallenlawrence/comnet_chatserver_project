@@ -1,5 +1,6 @@
 import argparse
 import ipaddress
+import socket
 from datetime import datetime, timedelta, timezone
 from getpass import getpass
 from pathlib import Path
@@ -23,6 +24,15 @@ CA_KEY = CERTS / "ca-key.pem"
 SERVER_KEY = CERTS / "key.pem"
 SERVER_CERT = CERTS / "cert.pem"
 
+def get_local_ipv4():
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return ipaddress.IPv4Address(s.getsockname()[0])
+    except OSError as exc:
+        raise SystemExit(
+            f"IP detection failed ({exc}). Use issue <server_ip>."
+        )
 
 def new_key():
     """Generate a 2048-bit RSA private key."""
@@ -170,7 +180,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init-ca")
-    commands.add_parser("issue").add_argument("server_ip", type=ipaddress.IPv4Address)
+    commands.add_parser("issue").add_argument("server_ip", nargs="?", type=ipaddress.IPv4Address)
     args = parser.parse_args()
 
     # Create the output directory and run the selected command.
@@ -178,4 +188,4 @@ if __name__ == "__main__":
     if args.command == "init-ca":
         init_ca()
     else:
-        issue(args.server_ip)
+        issue(args.server_ip or get_local_ipv4())
