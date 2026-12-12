@@ -29,7 +29,6 @@ def get_local_ipv4():
         s.connect(("8.8.8.8", 80))
         return s.getsockname()[0]
 
-print(get_local_ipv4())
 
 if __name__ == "__main__":
     try:

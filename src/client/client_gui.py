@@ -3,10 +3,12 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
+import asyncio
 from pathlib import Path
 from tkinter import scrolledtext
 
 CLIENT_SCRIPT = Path(__file__).with_name("client.py")
+from client import connect_to_server
 
 
 class clientGUI:
@@ -128,6 +130,27 @@ class clientGUI:
     def connect_to_host(self, event=None):
         host = self.connect_box.get().strip()
         self.append_log(f"Attempting to connect to {host}")
+        connection_statement = connect_to_server(host)
+        threading.Thread(
+        target=lambda: asyncio.run(connect_to_server(host)),
+        daemon=True
+    ).start()
+        # if self.proc:
+        #     return
+        # try:
+        #     self.proc = subprocess.Popen(
+        #         [sys.executable, "-u", str(CLIENT_SCRIPT)],  # -u: unbuffered output
+        #         stdout=subprocess.PIPE,
+        #         stderr=subprocess.STDOUT,  # tracebacks show up in the log too
+        #         text=True,
+        #                 bufsize=1,
+        #     )
+        # except OSError as e:
+        #     self.append_log(f"Could not start: {e}")
+        #     return
+        # threading.Thread(target=self._read_output, args=(self.proc,), daemon=True).start()
+        # self._set_running(True)
+        self.append_log(f"Connected to {host}")
 
 
 if __name__ == "__main__":
