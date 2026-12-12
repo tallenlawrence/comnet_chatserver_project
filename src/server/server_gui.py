@@ -52,6 +52,7 @@ class ServerGUI:
         try:
             self.proc = subprocess.Popen(
                 [sys.executable, "-u", str(SERVER_SCRIPT)],  # -u: unbuffered output
+                stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,  # tracebacks show up in the log too
                 text=True,
@@ -117,8 +118,20 @@ class ServerGUI:
         message = self.chat_box.get().strip()
         if not message:
             return
+        if not self.proc:
+            self.append_log("Server is not running.")
+            return
+        try:
+            self.proc.stdin.write(message + "\n")
+            self.proc.stdin.flush()
+        except OSError as e:
+            self.append_log(f"Could not send: {e}")
+            return
         self.append_log(f"<SERVER>: {message}")
         self.chat_box.delete(0, "end")
+
+    def recieve_message(self, user, message):
+        self.append_log(f"{user}: {message}")
 
 
 if __name__ == "__main__":
