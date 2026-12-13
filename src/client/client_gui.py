@@ -60,8 +60,13 @@ class clientGUI:
         try:
             while True:
                 item = self.lines.get_nowait()
-                if isinstance(item, tuple):  # ("status", text)
-                    self.status.config(text=item[1])
+                if isinstance(item, tuple):  # (kind, text)
+                    kind, value = item
+                    if kind == "status":
+                        self.status.config(text=value)
+                    elif kind == "connect_btn":
+                        command = self.net.close if value == "Disconnect" else self.connect_to_host
+                        self.connect_btn.config(text=value, command=command)
                 else:
                     self.append_log(item)
         except queue.Empty:
@@ -90,8 +95,11 @@ class clientGUI:
                 return
             self.net.send_dm(parts[1], parts[2])
         elif parts[0] == "/help":
-            self.append_log("Commands:")
-            self.append_log("Direct Message: /dm <name> <message>")
+            self.append_log("commands:")
+            self.append_log("/help - lists all commands")
+            self.append_log("/dm <name> <message> - sends a private message to a user")
+        elif parts[0][0] == "/":
+            self.append_log("Unknown command. Use /help for list of commands")
         else:
             self.net.send_public(text)
         self.chat_box.delete(0, "end")
