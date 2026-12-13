@@ -80,6 +80,7 @@ class ChatClient:
                 await connection.ping()  # wait until the server answers
                 self.inbox.put(f"Connected to {host}")
                 self.inbox.put(("status", f"Connected to {host}"))
+                self.inbox.put(("connect_btn", "Disconnect"))
                 pinger = asyncio.create_task(self._keepalive(connection))
                 try:
                     while line := await reader.readline():
@@ -87,12 +88,19 @@ class ChatClient:
                 finally:
                     pinger.cancel()
             self.inbox.put("Disconnected")
+        except ConnectionError as e:
+            if str(e) == "Connection closed":
+                self.inbox.put("Disconnected")
+            else:
+                self.inbox.put(f"Connection error: {e!r}")
+                
         except Exception as e:
             self.inbox.put(f"Connection error: {e!r}")
         finally:
             self.writer = None
             self.connection = None
             self.inbox.put(("status", "Not connected"))
+            self.inbox.put(("connect_btn", "Connect"))
             self.peers = {}
             self.busy = False
 

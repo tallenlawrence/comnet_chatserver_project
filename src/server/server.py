@@ -88,9 +88,17 @@ async def main():
         ips = [str(ip) for ip in san.get_values_for_type(x509.IPAddress)]
     except x509.ExtensionNotFound:
         ips = []
-    ip = get_local_ipv4()
-    print(f"Listening on {ip}:4433 (UDP)", flush=True)
-    if ips and ip not in ips:  # only matters for clients that use ca.pem
+    try:
+        ip = get_local_ipv4()
+    except OSError:
+        ip = None
+    print("Listening on all IPv4 interfaces (UDP 4433).", flush=True)
+    if ip:
+        print(f"Detected IPv4 address: {ip}", flush=True)
+    else:
+        print("Could not detect the LAN address. Check the host's network settings.", flush=True)
+    print(f"Certificate IP addresses: {', '.join(ips) or 'none'}", flush=True)
+    if ip and ip not in ips:
         print(f"Warning: cert.pem lists {', '.join(ips)}, not {ip}", flush=True)
     try:
         await console()  # returns when stdin closes (the GUI's Stop button)

@@ -1,0 +1,81 @@
+diff --git a/src/scripts/cert_gen.py b/src/scripts/cert_gen.py
+index c96c186..3cc5d3c 100644
+--- a/src/scripts/cert_gen.py
++++ b/src/scripts/cert_gen.py
+@@ -1,7 +1,6 @@
+ import argparse
+ import ipaddress
+ import socket
+-
+ from datetime import datetime, timedelta, timezone
+ from getpass import getpass
+ from pathlib import Path
+@@ -25,43 +24,6 @@ CA_KEY = CERTS / "ca-key.pem"
+ SERVER_KEY = CERTS / "key.pem"
+ SERVER_CERT = CERTS / "cert.pem"
+ 
+-# 1. Generate private key
+-key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+-
+-# 2. Set subject and issuer (identical for self-signed)
+-subject = issuer = x509.Name([
+-    x509.NameAttribute(NameOID.COMMON_NAME, "localhost"),
+-])
+-
+-# 3. Get host IPv4 address
+-
+-import socket
+-
+-
+-with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+-        # Does not actually send data; just determines the outbound interface
+-        s.connect(("8.8.8.8", 80))
+-        host = s.getsockname()[0]
+-
+-
+-
+-# 4. Build certificate with Subject Alternative Name (SAN)
+-now = datetime.datetime.now(datetime.timezone.utc)
+-cert = (
+-    x509.CertificateBuilder()
+-    .subject_name(subject)
+-    .issuer_name(issuer)
+-    .public_key(key.public_key())
+-    .serial_number(x509.random_serial_number())
+-    .not_valid_before(now)
+-    .not_valid_after(now + datetime.timedelta(days=365))
+-    .add_extension(
+-        x509.SubjectAlternativeName([
+-            x509.DNSName("localhost"),
+-            x509.IPAddress(ipaddress.IPv4Address("127.0.0.1")),
+-            x509.IPAddress(ipaddress.IPv4Address(host)),
+-        ]),
+-        critical=False,
+ def get_local_ipv4():
+     try:
+         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+diff --git a/src/server/server.py b/src/server/server.py
+index 6b1415a..7417b82 100644
+--- a/src/server/server.py
++++ b/src/server/server.py
+@@ -88,9 +88,17 @@ async def main():
+         ips = [str(ip) for ip in san.get_values_for_type(x509.IPAddress)]
+     except x509.ExtensionNotFound:
+         ips = []
+-    ip = get_local_ipv4()
+-    print(f"Listening on {ip}:4433 (UDP)", flush=True)
+-    if ips and ip not in ips:  # only matters for clients that use ca.pem
++    try:
++        ip = get_local_ipv4()
++    except OSError:
++        ip = None
++    print("Listening on all IPv4 interfaces (UDP 4433).", flush=True)
++    if ip:
++        print(f"Detected IPv4 address: {ip}", flush=True)
++    else:
++        print("Could not detect the LAN address. Check the host's network settings.", flush=True)
++    print(f"Certificate IP addresses: {', '.join(ips) or 'none'}", flush=True)
++    if ip and ip not in ips:
+         print(f"Warning: cert.pem lists {', '.join(ips)}, not {ip}", flush=True)
+     try:
+         await console()  # returns when stdin closes (the GUI's Stop button)
