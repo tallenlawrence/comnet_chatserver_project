@@ -1,6 +1,7 @@
 import argparse
 import ipaddress
 import socket
+
 from datetime import datetime, timedelta, timezone
 from getpass import getpass
 from pathlib import Path
@@ -24,6 +25,43 @@ CA_KEY = CERTS / "ca-key.pem"
 SERVER_KEY = CERTS / "key.pem"
 SERVER_CERT = CERTS / "cert.pem"
 
+# 1. Generate private key
+key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+# 2. Set subject and issuer (identical for self-signed)
+subject = issuer = x509.Name([
+    x509.NameAttribute(NameOID.COMMON_NAME, "localhost"),
+])
+
+# 3. Get host IPv4 address
+
+import socket
+
+
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        # Does not actually send data; just determines the outbound interface
+        s.connect(("8.8.8.8", 80))
+        host = s.getsockname()[0]
+
+
+
+# 4. Build certificate with Subject Alternative Name (SAN)
+now = datetime.datetime.now(datetime.timezone.utc)
+cert = (
+    x509.CertificateBuilder()
+    .subject_name(subject)
+    .issuer_name(issuer)
+    .public_key(key.public_key())
+    .serial_number(x509.random_serial_number())
+    .not_valid_before(now)
+    .not_valid_after(now + datetime.timedelta(days=365))
+    .add_extension(
+        x509.SubjectAlternativeName([
+            x509.DNSName("localhost"),
+            x509.IPAddress(ipaddress.IPv4Address("127.0.0.1")),
+            x509.IPAddress(ipaddress.IPv4Address(host)),
+        ]),
+        critical=False,
 def get_local_ipv4():
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
