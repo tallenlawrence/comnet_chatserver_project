@@ -4,9 +4,9 @@ import socket
 import sys
 from pathlib import Path
 
-from cryptography import x509
 from aioquic.asyncio import serve
 from aioquic.quic.configuration import QuicConfiguration
+from cryptography import x509
 
 CERT_DIR = Path(__file__).resolve().parents[1] / "certs"
 clients = {}  # name -> (writer, public_key)
@@ -82,24 +82,16 @@ async def main():
     config.load_cert_chain(CERT_DIR / "cert.pem", CERT_DIR / "key.pem")
 
     server = await serve("0.0.0.0", 4433, configuration=config, stream_handler=on_stream)
-    print(f"Listening on {get_local_ipv4()}:4433 and 127.0.0.1:4433 (UDP)", flush=True)
-    cert = x509.load_pem_x509_certificate(
-    (CERT_DIR / "cert.pem").read_bytes()
-    )
-
-    san = cert.extensions.get_extension_for_class(
-        x509.SubjectAlternativeName
-    ).value
-
-    ips = san.get_values_for_type(x509.IPAddress)
-
-    host = next(
-        (str(ip) for ip in ips if not ip.is_loopback),
-        "127.0.0.1"
-    )
-    server = await serve(host, 4433, configuration=config)
-    print(f"Listening on {host}:4433 (UDP)", flush=True)
-    print("Listening on 127.0.0.1:4433 (UDP)", flush=True)
+    cert = x509.load_pem_x509_certificate((CERT_DIR / "cert.pem").read_bytes())
+    try:
+        san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+        ips = [str(ip) for ip in san.get_values_for_type(x509.IPAddress)]
+    except x509.ExtensionNotFound:
+        ips = []
+    ip = get_local_ipv4()
+    print(f"Listening on {ip}:4433 (UDP)", flush=True)
+    if ips and ip not in ips:  # only matters for clients that use ca.pem
+        print(f"Warning: cert.pem lists {', '.join(ips)}, not {ip}", flush=True)
     try:
         await console()  # returns when stdin closes (the GUI's Stop button)
     finally:
