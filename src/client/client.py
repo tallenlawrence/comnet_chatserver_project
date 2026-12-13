@@ -9,6 +9,7 @@ from nacl.encoding import Base64Encoder
 from nacl.public import Box, PrivateKey, PublicKey
 
 CERT_DIR = Path(__file__).resolve().parents[1] / "certs"
+CA_CERT = Path(__file__).resolve().with_name("ca.pem")
 
 class ChatClient:
     def __init__(self, inbox):
@@ -34,16 +35,6 @@ class ChatClient:
             asyncio.run_coroutine_threadsafe(_close(), self.loop).result(timeout=1)
         except TimeoutError:
             pass
-CA_CERT = Path(__file__).resolve().with_name("ca.pem")
-
-async def main():
-    config = QuicConfiguration(is_client=True, alpn_protocols=["comnet-chat"])
-    config.load_verify_locations(cafile=str(CA_CERT))
-
-    host = input("Server IPv4 address: ").strip()
-    async with connect(host, 4433, configuration=config) as connection:
-        print(f"Connected to {host}:4433. Press Ctrl+C to disconnect.", flush=True)
-        await connection.wait_closed()
 
     def send_dm(self, to, text):
         if not self.writer or to not in self.peers:
@@ -73,13 +64,13 @@ async def main():
         if self.busy:
             return
         self.busy = True
-        config = QuicConfiguration(
-            is_client=True,
-            alpn_protocols=["comnet-chat"],
-            server_name="localhost",  # matches the name in cert.pem
-        )
+        config = QuicConfiguration(is_client=True, alpn_protocols=["comnet-chat"])
         config.idle_timeout = 10.0
-        config.load_verify_locations(cafile=str(CERT_DIR / "cert.pem"))
+        if CA_CERT.exists():  # the server's certificate must list the IP you type
+            config.load_verify_locations(cafile=str(CA_CERT))
+        else:  # self-signed certificate made out to "localhost"
+            config.server_name = "localhost"
+            config.load_verify_locations(cafile=str(CERT_DIR / "cert.pem"))
         try:
             async with connect(host, 4433, configuration=config) as connection:
                 self.connection = connection
