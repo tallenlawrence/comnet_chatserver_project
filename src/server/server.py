@@ -4,6 +4,7 @@ import socket
 import sys
 from pathlib import Path
 
+from cryptography import x509
 from aioquic.asyncio import serve
 from aioquic.quic.configuration import QuicConfiguration
 
@@ -82,6 +83,23 @@ async def main():
 
     server = await serve("0.0.0.0", 4433, configuration=config, stream_handler=on_stream)
     print(f"Listening on {get_local_ipv4()}:4433 and 127.0.0.1:4433 (UDP)", flush=True)
+    cert = x509.load_pem_x509_certificate(
+    (CERT_DIR / "cert.pem").read_bytes()
+    )
+
+    san = cert.extensions.get_extension_for_class(
+        x509.SubjectAlternativeName
+    ).value
+
+    ips = san.get_values_for_type(x509.IPAddress)
+
+    host = next(
+        (str(ip) for ip in ips if not ip.is_loopback),
+        "127.0.0.1"
+    )
+    server = await serve(host, 4433, configuration=config)
+    print(f"Listening on {host}:4433 (UDP)", flush=True)
+    print("Listening on 127.0.0.1:4433 (UDP)", flush=True)
     try:
         await console()  # returns when stdin closes (the GUI's Stop button)
     finally:
