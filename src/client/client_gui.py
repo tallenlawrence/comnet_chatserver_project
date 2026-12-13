@@ -48,13 +48,22 @@ class clientGUI:
         self.log = scrolledtext.ScrolledText(root, width=70, height=20, state="disabled")
         self.log.pack(fill="both", expand=True, padx=8, pady=(0, 8))
 
+        root.protocol("WM_DELETE_WINDOW", self.on_close)
         self.poll()
+
+    def on_close(self):
+        self.net.close()
+        self.root.destroy()
 
     def poll(self):
         """Main thread: show messages from the network thread."""
         try:
             while True:
-                self.append_log(self.lines.get_nowait())
+                item = self.lines.get_nowait()
+                if isinstance(item, tuple):  # ("status", text)
+                    self.status.config(text=item[1])
+                else:
+                    self.append_log(item)
         except queue.Empty:
             pass
         self.root.after(100, self.poll)
@@ -80,6 +89,9 @@ class clientGUI:
                 self.append_log("Usage: /dm <name> <message>")
                 return
             self.net.send_dm(parts[1], parts[2])
+        elif parts[0] == "/help":
+            self.append_log("Commands:")
+            self.append_log("Direct Message: /dm <name> <message>")
         else:
             self.net.send_public(text)
         self.chat_box.delete(0, "end")
@@ -88,7 +100,6 @@ class clientGUI:
         host = self.connect_box.get().strip()
         self.append_log(f"Attempting to connect to {host}")
         self.net.connect(host, self.name)
-        self.status.config(text = f"Connected to {host}")
 
 
 if __name__ == "__main__":

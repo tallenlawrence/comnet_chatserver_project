@@ -67,8 +67,8 @@ class ServerGUI:
     def stop_server(self):
         if not self.proc:
             return
-        self.proc.terminate()
         try:
+            self.proc.stdin.close()  # ask the server to shut down cleanly
             self.proc.wait(timeout=3)
         except subprocess.TimeoutExpired:
             self.proc.kill()

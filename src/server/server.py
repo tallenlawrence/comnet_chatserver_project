@@ -45,6 +45,8 @@ async def handle(reader, writer):
             elif msg["type"] == "dm" and msg["to"] in clients:
                 msg["from"] = name  # don't trust the sender's claim
                 send(clients[msg["to"]][0], msg)  # body stays encrypted
+    except ConnectionError:
+        pass  # client disconnected or timed out
     except (ValueError, KeyError, TypeError) as e:
         print(f"Bad message from {name}: {e}", flush=True)
     finally:
@@ -75,15 +77,16 @@ def get_local_ipv4():
 
 async def main():
     config = QuicConfiguration(is_client=False, alpn_protocols=["comnet-chat"])
+    config.idle_timeout = 10.0
     config.load_cert_chain(CERT_DIR / "cert.pem", CERT_DIR / "key.pem")
 
     server = await serve("0.0.0.0", 4433, configuration=config, stream_handler=on_stream)
     print(f"Listening on {get_local_ipv4()}:4433 and 127.0.0.1:4433 (UDP)", flush=True)
     try:
-        await console()
-        await asyncio.Event().wait()  # stay up if stdin closes
+        await console()  # returns when stdin closes (the GUI's Stop button)
     finally:
-        server.close()
+        server.close()  # tells every client we're shutting down
+        await asyncio.sleep(0.2)  # let those packets go out
 
 
 if __name__ == "__main__":

@@ -10,19 +10,30 @@ from nacl.public import Box, PrivateKey, PublicKey
 
 CERT_DIR = Path(__file__).resolve().parents[1] / "certs"
 
-
 class ChatClient:
     def __init__(self, inbox):
         self.inbox = inbox  # queue read by the GUI
         self.key = PrivateKey.generate()
         self.peers = {}
         self.writer = None
+        self.connection = None
         self.busy = False
         self.loop = asyncio.new_event_loop()  # one loop that stays alive
         threading.Thread(target=self.loop.run_forever, daemon=True).start()
 
     def connect(self, host, name):
         asyncio.run_coroutine_threadsafe(self._run(host, name), self.loop)
+
+    def close(self):
+        """Tell the server we're leaving, so it doesn't wait for the timeout."""
+        async def _close():
+            if self.connection:
+                self.connection.close()
+                await self.connection.wait_closed()
+        try:
+            asyncio.run_coroutine_threadsafe(_close(), self.loop).result(timeout=1)
+        except TimeoutError:
+            pass
 
     def send_dm(self, to, text):
         if not self.writer or to not in self.peers:
@@ -44,8 +55,8 @@ class ChatClient:
             self.writer.write((json.dumps(msg) + "\n").encode())
 
     async def _keepalive(self, connection):
-        while True:  # QUIC drops idle connections after 60 s by default
-            await asyncio.sleep(20)
+        while True:  # keeps a quiet but healthy connection from timing out
+            await asyncio.sleep(3)
             await connection.ping()
 
     async def _run(self, host, name):
@@ -57,13 +68,17 @@ class ChatClient:
             alpn_protocols=["comnet-chat"],
             server_name="localhost",  # matches the name in cert.pem
         )
+        config.idle_timeout = 10.0
         config.load_verify_locations(cafile=str(CERT_DIR / "cert.pem"))
         try:
             async with connect(host, 4433, configuration=config) as connection:
+                self.connection = connection
                 reader, self.writer = await connection.create_stream()
                 key = self.key.public_key.encode(Base64Encoder).decode()
                 self._send({"type": "register", "name": name, "key": key})
+                await connection.ping()  # wait until the server answers
                 self.inbox.put(f"Connected to {host}")
+                self.inbox.put(("status", f"Connected to {host}"))
                 pinger = asyncio.create_task(self._keepalive(connection))
                 try:
                     while line := await reader.readline():
@@ -75,6 +90,8 @@ class ChatClient:
             self.inbox.put(f"Connection error: {e!r}")
         finally:
             self.writer = None
+            self.connection = None
+            self.inbox.put(("status", "Not connected"))
             self.peers = {}
             self.busy = False
 
